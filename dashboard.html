@@ -1,0 +1,1079 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="ABC기업 품질관리 대시보드 - 실시간 부서별 불량률 및 품질 현황 모니터링">
+    <title>ABC기업 품질관리 대시보드</title>
+    
+    <!-- Google Fonts: Outfit & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        /* CSS Reset & Variable System */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', 'Malgun Gothic', sans-serif;
+        }
+
+        :root {
+            --bg-main: #0B0F19;
+            --bg-card: rgba(20, 27, 45, 0.7);
+            --bg-card-hover: rgba(28, 38, 62, 0.85);
+            --border-color: rgba(255, 255, 255, 0.08);
+            --border-hover: rgba(59, 130, 246, 0.3);
+            
+            --text-primary: #F8FAFC;
+            --text-secondary: #94A3B8;
+            --text-muted: #64748B;
+            
+            --primary-gradient: linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%);
+            --accent-gradient: linear-gradient(135deg, #F43F5E 0%, #FB923C 100%);
+            
+            --status-normal: #10B981;
+            --status-warning: #F59E0B;
+            --status-danger: #EF4444;
+            
+            --card-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+            --glow-shadow: 0 0 15px rgba(59, 130, 246, 0.15);
+            
+            --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        body {
+            background-color: var(--bg-main);
+            background-image: 
+                radial-gradient(circle at 10% 20%, rgba(30, 41, 59, 0.15) 0%, transparent 80%),
+                radial-gradient(circle at 90% 80%, rgba(29, 78, 216, 0.08) 0%, transparent 80%);
+            color: var(--text-primary);
+            min-height: 100vh;
+            padding: 24px;
+            overflow-x: hidden;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        /* Scrollbar Styling */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(11, 15, 25, 0.5);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.2);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(148, 163, 184, 0.4);
+        }
+
+        /* Glassmorphism Panel Base */
+        .glass-panel {
+            background: var(--bg-card);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            box-shadow: var(--card-shadow);
+            transition: var(--transition);
+        }
+
+        .glass-panel:hover {
+            border-color: var(--border-hover);
+            box-shadow: var(--card-shadow), var(--glow-shadow);
+        }
+
+        /* Header Layout */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 28px;
+            height: 80px;
+        }
+
+        .header-brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo-box {
+            width: 40px;
+            height: 40px;
+            background: var(--accent-gradient);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 14px rgba(244, 63, 94, 0.4);
+            color: white;
+        }
+
+        .header-title-group h1 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 20px;
+            font-weight: 800;
+            letter-spacing: -0.5px;
+            background: linear-gradient(to right, #FFFFFF, #CBD5E1);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .header-title-group p {
+            font-size: 11px;
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        .header-meta {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            font-size: 13px;
+        }
+
+        .time-box {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-secondary);
+            background: rgba(255, 255, 255, 0.03);
+            padding: 8px 16px;
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.04);
+        }
+
+        /* Dashboard Grid Layout */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 24px;
+        }
+
+        /* KPI Card Section */
+        .kpi-container {
+            grid-column: span 4;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 20px;
+        }
+
+        .kpi-card {
+            padding: 20px 24px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            position: relative;
+            overflow: hidden;
+            height: 120px;
+        }
+
+        .kpi-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 4px;
+            height: 100%;
+            background: var(--primary-gradient);
+        }
+
+        .kpi-card.alert-kpi::before {
+            background: var(--accent-gradient);
+        }
+
+        .kpi-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            color: var(--text-secondary);
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .kpi-icon {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.03);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-secondary);
+        }
+
+        .kpi-body {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            margin-top: 10px;
+        }
+
+        .kpi-value {
+            font-family: 'Outfit', sans-serif;
+            font-size: 28px;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+        }
+
+        .kpi-unit {
+            font-size: 14px;
+            color: var(--text-secondary);
+            margin-left: 2px;
+            font-weight: 500;
+        }
+
+        .kpi-subtitle {
+            font-size: 12px;
+            color: var(--text-muted);
+            text-align: right;
+            align-self: flex-end;
+        }
+
+        /* Chart & Control Panels */
+        .main-chart-panel {
+            grid-column: span 2;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            height: 480px;
+        }
+
+        .control-panel {
+            grid-column: span 2;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            height: 480px;
+        }
+
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            padding-bottom: 12px;
+        }
+
+        .panel-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-family: 'Outfit', sans-serif;
+            font-size: 16px;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        .panel-title i {
+            color: #3B82F6;
+        }
+
+        .main-chart-panel .panel-title i {
+            color: #F43F5E;
+        }
+
+        .chart-wrapper {
+            position: relative;
+            flex-grow: 1;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Sliders / Control Styling */
+        .slider-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            overflow-y: auto;
+            padding-right: 6px;
+            flex-grow: 1;
+        }
+
+        .slider-item {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            background: rgba(255, 255, 255, 0.015);
+            border: 1px solid rgba(255, 255, 255, 0.02);
+            padding: 10px 14px;
+            border-radius: 10px;
+            transition: var(--transition);
+        }
+
+        .slider-item:hover {
+            background: rgba(255, 255, 255, 0.03);
+            border-color: rgba(255, 255, 255, 0.06);
+        }
+
+        .slider-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: 13px;
+        }
+
+        .slider-name {
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .slider-value {
+            font-family: 'Outfit', sans-serif;
+            font-weight: 700;
+            color: #3B82F6;
+        }
+
+        .slider-value.danger {
+            color: var(--status-danger);
+        }
+
+        .slider-value.warning {
+            color: var(--status-warning);
+        }
+
+        .slider-value.normal {
+            color: var(--status-normal);
+        }
+
+        .input-range {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 5px;
+            border-radius: 3px;
+            background: rgba(255, 255, 255, 0.1);
+            outline: none;
+            transition: background 0.3s;
+        }
+
+        .input-range::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #3B82F6;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(59, 130, 246, 0.6);
+            transition: transform 0.1s;
+        }
+
+        .input-range::-webkit-slider-thumb:hover {
+            transform: scale(1.3);
+        }
+
+        /* Table CSS Section */
+        .table-panel {
+            grid-column: span 4;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .table-wrapper {
+            width: 100%;
+            overflow-x: auto;
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.04);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+            font-size: 13px;
+        }
+
+        thead {
+            background: rgba(255, 255, 255, 0.02);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            font-weight: 600;
+            color: var(--text-secondary);
+        }
+
+        th, td {
+            padding: 14px 20px;
+        }
+
+        tbody tr {
+            border-bottom: 1px solid rgba(255, 255, 255, 0.02);
+            transition: var(--transition);
+        }
+
+        tbody tr:hover {
+            background: rgba(255, 255, 255, 0.015);
+        }
+
+        tbody tr:last-child {
+            border-bottom: none;
+            font-weight: 700;
+            background: rgba(255, 255, 255, 0.01);
+            border-top: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        .badge-normal {
+            background: rgba(16, 185, 129, 0.1);
+            color: var(--status-normal);
+            border: 1px solid rgba(16, 185, 129, 0.2);
+        }
+
+        .badge-warning {
+            background: rgba(245, 158, 11, 0.1);
+            color: var(--status-warning);
+            border: 1px solid rgba(245, 158, 11, 0.2);
+        }
+
+        .badge-danger {
+            background: rgba(239, 68, 68, 0.1);
+            color: var(--status-danger);
+            border: 1px solid rgba(239, 68, 68, 0.2);
+        }
+
+        .progress-bar-container {
+            width: 120px;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 3px;
+            overflow: hidden;
+            display: inline-block;
+            vertical-align: middle;
+            margin-right: 8px;
+        }
+
+        .progress-bar-fill {
+            height: 100%;
+            border-radius: 3px;
+            transition: width 0.3s ease;
+        }
+
+        /* Action Buttons */
+        .btn-reset {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            color: var(--text-secondary);
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .btn-reset:hover {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: rgba(255, 255, 255, 0.15);
+            color: var(--text-primary);
+        }
+
+        /* Responsive Layout */
+        @media (max-width: 1024px) {
+            .dashboard-grid {
+                grid-template-columns: 1fr;
+            }
+            .kpi-container {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            .main-chart-panel, .control-panel {
+                grid-column: span 4;
+                height: 400px;
+            }
+        }
+
+        @media (max-width: 640px) {
+            .kpi-container {
+                grid-template-columns: 1fr;
+            }
+            header {
+                flex-direction: column;
+                height: auto;
+                padding: 16px;
+                gap: 12px;
+                text-align: center;
+            }
+            .header-brand {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header Panel -->
+    <header class="glass-panel">
+        <div class="header-brand">
+            <div class="logo-box">
+                <i data-lucide="shield-check"></i>
+            </div>
+            <div class="header-title-group">
+                <h1>ABC기업 품질관리 대시보드</h1>
+                <p>Enterprise Quality Control & Defect Analysis Dashboard</p>
+            </div>
+        </div>
+        <div class="header-meta">
+            <div class="time-box">
+                <i data-lucide="clock"></i>
+                <span id="current-time">2026-06-15 11:36:58</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Grid Dashboard -->
+    <main class="dashboard-grid">
+        
+        <!-- KPI Cards Summary -->
+        <div class="kpi-container">
+            <!-- Overall Defect Rate -->
+            <div class="glass-panel kpi-card alert-kpi" id="kpi-avg-rate">
+                <div class="kpi-header">
+                    <span>전체 평균 불량률</span>
+                    <div class="kpi-icon"><i data-lucide="percent"></i></div>
+                </div>
+                <div class="kpi-body">
+                    <span class="kpi-value" id="val-avg-rate">3.42</span><span class="kpi-unit">%</span>
+                </div>
+                <div class="kpi-subtitle">부서 단순 평균치</div>
+            </div>
+
+            <!-- Highest Defect Department -->
+            <div class="glass-panel kpi-card alert-kpi" id="kpi-highest-dept">
+                <div class="kpi-header">
+                    <span>최고 불량 부서</span>
+                    <div class="kpi-icon"><i data-lucide="trending-up"></i></div>
+                </div>
+                <div class="kpi-body">
+                    <span class="kpi-value" id="val-highest-dept" style="font-size: 20px; font-weight: 800;">봉제생산팀</span>
+                </div>
+                <div class="kpi-subtitle" id="val-highest-rate">3.90%</div>
+            </div>
+
+            <!-- Total Inspection Qty -->
+            <div class="glass-panel kpi-card" id="kpi-total-inspect">
+                <div class="kpi-header">
+                    <span>총 검사수량</span>
+                    <div class="kpi-icon"><i data-lucide="bar-chart-2"></i></div>
+                </div>
+                <div class="kpi-body">
+                    <span class="kpi-value" id="val-total-inspect">15,650</span><span class="kpi-unit">개</span>
+                </div>
+                <div class="kpi-subtitle">누적 실적 집계</div>
+            </div>
+
+            <!-- Total Defect Qty -->
+            <div class="glass-panel kpi-card" id="kpi-total-defect">
+                <div class="kpi-header">
+                    <span>총 불량수량</span>
+                    <div class="kpi-icon"><i data-lucide="alert-triangle"></i></div>
+                </div>
+                <div class="kpi-body">
+                    <span class="kpi-value" id="val-total-defect">532</span><span class="kpi-unit">개</span>
+                </div>
+                <div class="kpi-subtitle" id="val-weighted-rate">가중 불량률: 3.40%</div>
+            </div>
+        </div>
+
+        <!-- Left: Bar Chart Panel -->
+        <section class="glass-panel main-chart-panel">
+            <div class="panel-header">
+                <div class="panel-title">
+                    <i data-lucide="bar-chart-3"></i>
+                    <h2>부서별 불량률 평균 현황</h2>
+                </div>
+            </div>
+            <div class="chart-wrapper">
+                <canvas id="qualityChart"></canvas>
+            </div>
+        </section>
+
+        <!-- Right: Simulation Controls Panel -->
+        <section class="glass-panel control-panel">
+            <div class="panel-header">
+                <div class="panel-title">
+                    <i data-lucide="sliders"></i>
+                    <h2>품질 수치 시뮬레이터 (불량률 조정)</h2>
+                </div>
+                <button class="btn-reset" onclick="resetData()">
+                    <i data-lucide="rotate-ccw"></i> 초기화
+                </</button>
+            </div>
+            <div class="slider-grid" id="sliders-container">
+                <!-- Sliders dynamically populated by JS -->
+            </div>
+        </section>
+
+        <!-- Table Panel -->
+        <section class="glass-panel table-panel">
+            <div class="panel-header">
+                <div class="panel-title">
+                    <i data-lucide="table"></i>
+                    <h2>부서별 상세 품질 분석 데이터</h2>
+                </div>
+            </div>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>부서명</th>
+                            <th>검사수량 (개)</th>
+                            <th>불량수량 (개)</th>
+                            <th>불량률</th>
+                            <th>안정성</th>
+                            <th>조치 조언</th>
+                        </tr>
+                    </thead>
+                    <tbody id="table-body">
+                        <!-- Table Rows dynamic -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+
+    <script type="module">
+        // Import Firebase SDKs
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getFirestore, collection, onSnapshot, doc, updateDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+        // Init Lucide Icons
+        lucide.createIcons();
+
+        // 1. Firebase Configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyDwZJnoCQbqoI9sve55ezBGEA1CEevOFrM",
+            authDomain: "vibe-4d763.firebaseapp.com",
+            projectId: "vibe-4d763",
+            storageBucket: "vibe-4d763.firebasestorage.app",
+            messagingSenderId: "390391957972",
+            appId: "1:390391957972:web:7b087c2276d6fdc16f2e41",
+            measurementId: "G-JFQZB30LXX"
+        };
+
+        // Initialize Firebase
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        // Initial State Data (Fallback values)
+        const initialData = [
+            { id: "mold", name: "금형설계팀", inspect: 3202, rate: 3.39 },
+            { id: "sewing", name: "봉제생산팀", inspect: 2986, rate: 3.90 },
+            { id: "manage", name: "생산관리팀", inspect: 3110, rate: 3.77 },
+            { id: "foam", name: "시트폼개발팀", inspect: 3641, rate: 2.49 },
+            { id: "qc", name: "품질관리팀", inspect: 2711, rate: 3.55 }
+        ];
+
+        // Clone state data
+        let state = JSON.parse(JSON.stringify(initialData));
+        let myChart = null;
+
+        // 2. DOM Elements
+        const slidersContainer = document.getElementById("sliders-container");
+        const tableBody = document.getElementById("table-body");
+        
+        // KPI DOM
+        const valAvgRate = document.getElementById("val-avg-rate");
+        const valHighestDept = document.getElementById("val-highest-dept");
+        const valHighestRate = document.getElementById("val-highest-rate");
+        const valTotalInspect = document.getElementById("val-total-inspect");
+        const valTotalDefect = document.getElementById("val-total-defect");
+        const valWeightedRate = document.getElementById("val-weighted-rate");
+
+        // 3. Render Sliders
+        function renderSliders() {
+            slidersContainer.innerHTML = '';
+            state.forEach((item, index) => {
+                const statusClass = item.rate < 3.0 ? 'normal' : (item.rate < 3.8 ? 'warning' : 'danger');
+                const sliderItem = document.createElement("div");
+                sliderItem.className = "slider-item";
+                sliderItem.innerHTML = `
+                    <div class="slider-header">
+                        <span class="slider-name">${item.name}</span>
+                        <span class="slider-value ${statusClass}" id="slide-val-${item.id}">${item.rate.toFixed(2)}%</span>
+                    </div>
+                    <input type="range" class="input-range" min="0" max="10" step="0.05" value="${item.rate}" data-index="${index}" oninput="updateRateEvent(this)">
+                `;
+                slidersContainer.appendChild(sliderItem);
+            });
+        }
+
+        // 4. Update Rate Function on Slide (Pushes to Firestore)
+        window.updateRateEvent = async function(slider) {
+            const idx = parseInt(slider.getAttribute("data-index"));
+            const newRate = parseFloat(slider.value);
+            const item = state[idx];
+            
+            // Optimistically update single text label for instantaneous feedback
+            const slideVal = document.getElementById(`slide-val-${item.id}`);
+            if (slideVal) {
+                slideVal.innerText = `${newRate.toFixed(2)}%`;
+                slideVal.className = "slider-value " + (newRate < 3.0 ? 'normal' : (newRate < 3.8 ? 'warning' : 'danger'));
+            }
+            
+            // Update Firestore document
+            try {
+                const docRef = doc(db, "departments", item.id);
+                await updateDoc(docRef, { rate: newRate });
+            } catch (e) {
+                console.error("Error updating Firestore:", e);
+            }
+        };
+
+        // 5. Reset Data to defaults in Firestore
+        window.resetData = async function() {
+            for (const d of initialData) {
+                try {
+                    const docRef = doc(db, "departments", d.id);
+                    await updateDoc(docRef, { rate: d.rate });
+                } catch(e) {
+                    console.error(`Error resetting ${d.id}:`, e);
+                }
+            }
+        };
+
+        // 6. Calculate statistics and update UI
+        function updateDashboard() {
+            let totalInspect = 0;
+            let totalDefect = 0;
+            let sumRates = 0;
+            
+            let highestDept = "";
+            let highestRate = -1;
+
+            state.forEach(item => {
+                const defectQty = Math.round(item.inspect * (item.rate / 100));
+                totalInspect += item.inspect;
+                totalDefect += defectQty;
+                sumRates += item.rate;
+
+                if (item.rate > highestRate) {
+                    highestRate = item.rate;
+                    highestDept = item.name;
+                }
+            });
+
+            const simpleAverage = sumRates / state.length;
+            const weightedAverage = (totalDefect / totalInspect) * 100;
+
+            // Render KPIs
+            valAvgRate.innerText = simpleAverage.toFixed(2);
+            valHighestDept.innerText = highestDept;
+            valHighestRate.innerText = `${highestRate.toFixed(2)}%`;
+            valTotalInspect.innerText = totalInspect.toLocaleString();
+            valTotalDefect.innerText = totalDefect.toLocaleString();
+            valWeightedRate.innerText = `가중 불량률: ${weightedAverage.toFixed(2)}%`;
+
+            // Render Table
+            renderTable(totalInspect, totalDefect, simpleAverage, weightedAverage);
+
+            // Update Chart
+            updateChartData();
+        }
+
+        // 7. Render Data Table
+        function renderTable(totalInspect, totalDefect, simpleAverage, weightedAverage) {
+            tableBody.innerHTML = '';
+            
+            state.forEach(item => {
+                const defectQty = Math.round(item.inspect * (item.rate / 100));
+                
+                let statusBadge = "";
+                let advice = "";
+                let fillBarColor = "";
+                
+                if (item.rate < 3.0) {
+                    statusBadge = `<span class="badge badge-normal"><i data-lucide="check-circle-2" style="width:12px;height:12px;"></i> 정상</span>`;
+                    advice = "공정 안정 상태 유지 중. 정기 점검 권장.";
+                    fillBarColor = "var(--status-normal)";
+                } else if (item.rate < 3.8) {
+                    statusBadge = `<span class="badge badge-warning"><i data-lucide="help-circle" style="width:12px;height:12px;"></i> 주의</span>`;
+                    advice = "공구 마모도 및 작업 표준 확인 요망.";
+                    fillBarColor = "var(--status-warning)";
+                } else {
+                    statusBadge = `<span class="badge badge-danger"><i data-lucide="alert-octagon" style="width:12px;height:12px;"></i> 위험</span>`;
+                    advice = "즉시 생산 설비 점검 및 품질 전수조사 필요!";
+                    fillBarColor = "var(--status-danger)";
+                }
+
+                const tr = document.createElement("tr");
+                tr.innerHTML = `
+                    <td style="font-weight:600;">${item.name}</td>
+                    <td>${item.inspect.toLocaleString()}</td>
+                    <td>${defectQty.toLocaleString()}</td>
+                    <td>
+                        <div class="progress-bar-container">
+                            <div class="progress-bar-fill" style="width: ${item.rate * 10}%; background-color: ${fillBarColor}"></div>
+                        </div>
+                        <span style="font-weight:700; font-family:'Outfit';">${item.rate.toFixed(2)}%</span>
+                    </td>
+                    <td>${statusBadge}</td>
+                    <td style="color:var(--text-secondary); font-size:12px;">${advice}</td>
+                `;
+                tableBody.appendChild(tr);
+            });
+
+            const trTotal = document.createElement("tr");
+            trTotal.innerHTML = `
+                <td>전체 합계 및 평균</td>
+                <td>${totalInspect.toLocaleString()}</td>
+                <td>${totalDefect.toLocaleString()}</td>
+                <td>
+                    <div class="progress-bar-container">
+                        <div class="progress-bar-fill" style="width: ${weightedAverage * 10}%; background-color: #3B82F6"></div>
+                    </div>
+                    <span style="font-weight:700; font-family:'Outfit';">${weightedAverage.toFixed(2)}% (가중)</span>
+                </td>
+                <td><span class="badge" style="background: rgba(59, 130, 246, 0.1); color: #3B82F6; border: 1px solid rgba(59, 130, 246, 0.2);">종합 모니터링</span></td>
+                <td style="color:#3B82F6; font-size:12px; font-weight:600;">전체 단순 평균: ${simpleAverage.toFixed(2)}%</td>
+            `;
+            tableBody.appendChild(trTotal);
+            
+            lucide.createIcons();
+        }
+
+        // 8. Chart.js Setup
+        function initChart() {
+            const ctx = document.getElementById('qualityChart').getContext('2d');
+            
+            const gradientNormal = ctx.createLinearGradient(0, 0, 0, 300);
+            gradientNormal.addColorStop(0, '#10B981');
+            gradientNormal.addColorStop(1, '#059669');
+
+            const gradientWarning = ctx.createLinearGradient(0, 0, 0, 300);
+            gradientWarning.addColorStop(0, '#F59E0B');
+            gradientWarning.addColorStop(1, '#D97706');
+
+            const gradientDanger = ctx.createLinearGradient(0, 0, 0, 300);
+            gradientDanger.addColorStop(0, '#EF4444');
+            gradientDanger.addColorStop(1, '#B91C1C');
+
+            const getColorsArray = () => {
+                return state.map(item => {
+                    if (item.rate < 3.0) return gradientNormal;
+                    if (item.rate < 3.8) return gradientWarning;
+                    return gradientDanger;
+                });
+            };
+
+            const getBorderColorsArray = () => {
+                return state.map(item => {
+                    if (item.rate < 3.0) return '#10B981';
+                    if (item.rate < 3.8) return '#F59E0B';
+                    return '#EF4444';
+                });
+            };
+
+            myChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: state.map(item => item.name),
+                    datasets: [{
+                        label: '평균 불량률 (%)',
+                        data: state.map(item => item.rate),
+                        backgroundColor: getColorsArray(),
+                        borderColor: getBorderColorsArray(),
+                        borderWidth: 1.5,
+                        borderRadius: 8,
+                        borderSkipped: false,
+                        maxBarThickness: 45
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(15, 23, 42, 0.9)',
+                            titleFont: {
+                                family: 'Inter',
+                                size: 13,
+                                weight: 'bold'
+                            },
+                            bodyFont: {
+                                family: 'Outfit',
+                                size: 14,
+                                weight: 'bold'
+                            },
+                            borderColor: 'rgba(255, 255, 255, 0.1)',
+                            borderWidth: 1,
+                            padding: 12,
+                            displayColors: false,
+                            callbacks: {
+                                label: function(context) {
+                                    return `불량률: ${context.parsed.y.toFixed(2)}%`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: {
+                                display: false
+                            },
+                            ticks: {
+                                color: '#94A3B8',
+                                font: {
+                                    family: 'Inter',
+                                    size: 12,
+                                    weight: '500'
+                                }
+                            }
+                        },
+                        y: {
+                            min: 0,
+                            max: 10,
+                            grid: {
+                                color: 'rgba(255, 255, 255, 0.04)'
+                            },
+                            ticks: {
+                                color: '#64748B',
+                                font: {
+                                    family: 'Outfit',
+                                    size: 11
+                                },
+                                callback: function(value) {
+                                    return value + '%';
+                                }
+                            }
+                        }
+                    },
+                    animation: {
+                        duration: 800,
+                        easing: 'easeOutQuart'
+                    }
+                }
+            });
+        }
+
+        function updateChartData() {
+            if (!myChart) return;
+            
+            const ctx = document.getElementById('qualityChart').getContext('2d');
+            const gradientNormal = ctx.createLinearGradient(0, 0, 0, 300);
+            gradientNormal.addColorStop(0, '#10B981');
+            gradientNormal.addColorStop(1, '#059669');
+
+            const gradientWarning = ctx.createLinearGradient(0, 0, 0, 300);
+            gradientWarning.addColorStop(0, '#F59E0B');
+            gradientWarning.addColorStop(1, '#D97706');
+
+            const gradientDanger = ctx.createLinearGradient(0, 0, 0, 300);
+            gradientDanger.addColorStop(0, '#EF4444');
+            gradientDanger.addColorStop(1, '#B91C1C');
+
+            const newColors = state.map(item => {
+                if (item.rate < 3.0) return gradientNormal;
+                if (item.rate < 3.8) return gradientWarning;
+                return gradientDanger;
+            });
+
+            const newBorderColors = state.map(item => {
+                if (item.rate < 3.0) return '#10B981';
+                if (item.rate < 3.8) return '#F59E0B';
+                return '#EF4444';
+            });
+
+            myChart.data.datasets[0].data = state.map(item => item.rate);
+            myChart.data.datasets[0].backgroundColor = newColors;
+            myChart.data.datasets[0].borderColor = newBorderColors;
+            myChart.update('none');
+        }
+
+        // 9. Startup & Firestore Realtime Sync
+        window.addEventListener("DOMContentLoaded", () => {
+            initChart();
+            
+            // Render current date
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const date = String(now.getDate()).padStart(2, '0');
+            const hours = String(now.getHours()).padStart(2, '0');
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            const seconds = String(now.getSeconds()).padStart(2, '0');
+            document.getElementById("current-time").innerText = `${year}-${month}-${date} ${hours}:${minutes}:${seconds}`;
+
+            // Real-time listener for Firestore 'departments' collection
+            let isInitialLoad = true;
+            onSnapshot(collection(db, "departments"), (snapshot) => {
+                const idMap = {
+                    "mold": "금형설계팀",
+                    "sewing": "봉제생산팀",
+                    "manage": "생산관리팀",
+                    "foam": "시트폼개발팀",
+                    "qc": "품질관리팀"
+                };
+
+                const docData = [];
+                snapshot.forEach((doc) => {
+                    const data = doc.data();
+                    if (idMap[doc.id]) {
+                        docData.push({
+                            id: doc.id,
+                            name: data.name || idMap[doc.id],
+                            inspect: Number(data.inspect),
+                            rate: Number(data.rate)
+                        });
+                    }
+                });
+
+                // Maintain the standard display order
+                const desiredOrder = ["mold", "sewing", "manage", "foam", "qc"];
+                let loadedState = desiredOrder.map(id => docData.find(d => d.id === id)).filter(Boolean);
+
+                // Fallback to initialData if some documents are missing
+                if (loadedState.length < 5) {
+                    const missingIds = desiredOrder.filter(id => !loadedState.some(s => s.id === id));
+                    missingIds.forEach(id => {
+                        const def = initialData.find(d => d.id === id);
+                        if (def) loadedState.push(def);
+                    });
+                    loadedState = desiredOrder.map(id => loadedState.find(s => s.id === id)).filter(Boolean);
+                }
+
+                state = loadedState;
+                updateDashboard();
+
+                // Only render/refresh sliders when not actively dragging to keep focus
+                if (isInitialLoad || document.activeElement.type !== 'range') {
+                    renderSliders();
+                    isInitialLoad = false;
+                }
+            });
+        });
+    </script>
+</body>
+</html>
